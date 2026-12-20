@@ -51,4 +51,58 @@ def search_handbook(
     return json.dumps(handbook_search.search(checked.question), ensure_ascii=False)
 
 
-# Module 3a: add the get_my_expense_claims tool below this line.
+# Module 3a: get_my_expense_claims tool
+
+class GetMyExpenseClaimsInput(BaseModel):
+    """The checked input of get_my_expense_claims (empty: no arguments accepted)."""
+    pass
+
+
+@mcp.tool()
+def get_my_expense_claims(ctx: Context) -> str:
+    """Get the calling employee's expense claims from the FinWorks system.
+
+    Input: none (this tool takes no arguments).
+    Returns: a JSON list of the calling employee's expense claims, newest first (by expense_date).
+    Each claim has 9 fields:
+    - claim_id (string, e.g., "EXP-0033")
+    - employee_id (string, e.g., "E017")
+    - expense_date (string, YYYY-MM-DD format, e.g., "2026-12-07")
+    - vendor (string, e.g., "The Bay Leaf")
+    - category (string, e.g., "meal", "local_conveyance", "client_entertainment")
+    - amount (number, in rupees, e.g., 4200)
+    - status (string, "pending" or "approved")
+    - decided_by (string, approver ID or empty)
+    - submitted_on (string, YYYY-MM-DD format)
+
+    Only the calling employee's claims are returned; this tool cannot access other employees' data.
+    """
+    import csv
+    from pathlib import Path
+
+    # Validate empty input (following search_handbook pattern)
+    checked = GetMyExpenseClaimsInput()
+
+    # Get the asker's employee ID from request metadata
+    asker_id = asker_id_from(ctx)
+    if asker_id is None:
+        raise ValueError("No asker ID provided in request metadata")
+
+    logger.info("get_my_expense_claims called by %s", asker_id)
+
+    # Read expense claims from CSV
+    csv_path = Path(__file__).parent.parent / "data" / "expense_claims.csv"
+    with open(csv_path, encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        # Filter to only the asker's claims
+        my_claims = [row for row in reader if row["employee_id"] == asker_id]
+
+    # Sort by expense_date descending (newest first)
+    my_claims.sort(key=lambda c: c["expense_date"], reverse=True)
+
+    # Convert amount from string to number
+    for claim in my_claims:
+        claim["amount"] = int(claim["amount"])
+
+    # Return as JSON
+    return json.dumps(my_claims, ensure_ascii=False)
