@@ -37,9 +37,9 @@ For each question, write two or three sentences in your own words, with one real
 
 1.
 2.
-3.
+3. The agent runs `guard.refusal_for()` before every AI call, in plain Python regex. If the message names another employee's ID (E012, e012), the function returns a refusal dict and `handler.py` stops immediately — the model never sees the message. For the claims tool, the employee ID comes from `ctx.request_context.meta.asker_id` (set by the desk), not from any argument the model writes. The agent also stops after 4 AI calls (`MAX_AI_CALLS = 4` in `agent.py`) to prevent cost runaway. These are hard limits in code — a prompt can be talked out of a rule, but `if asker_id is None: raise ValueError` cannot.
 4.
 5.
-6.
+6. **Module 2 — vectors and top-k:** The handbook is embedded into Chroma with cosine distance. A question becomes a vector; the 5 closest rule passages are retrieved. This finds meaning, not matching words — "what can I spend on lunch?" finds FIN-001 even though "lunch" isn't in the rule. **Module 2 — set for citation filtering:** `found_rule_ids()` builds `{p["rule_id"] for p in passages}` — membership is O(1) so checking any number of IDs the model cites is fast and correct. **Module 4 — set for duplicate detection:** `decide_claim()` builds `{(normalise(vendor), date) for r in earlier_claims}` once; each duplicate check is one `in` lookup. **Module 4 — decision table:** The rule card is a CSV (`data/rule_card.csv`). `claim_decision.py` reads it fresh on every call — a limit change applies immediately without a code change. I built the duplicate-set and the rule-card lookup; the full version adds the state machine for the claim's lifecycle.
 7.
 8.
